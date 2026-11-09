@@ -21,6 +21,10 @@ import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import { useAuthStore } from '../../store/authStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
+import * as WebBrowser from 'expo-web-browser';
+import * as AuthSession from 'expo-auth-session';
+
+WebBrowser.maybeCompleteAuthSession();
 
 export default function SignupScreen() {
   const [name, setName] = useState('');
@@ -28,6 +32,60 @@ export default function SignupScreen() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [focusedField, setFocusedField] = useState<'name' | 'email' | 'password' | null>(null);
+
+  const handleGoogleSignIn = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    if (!isSupabaseConfigured) {
+      const demoProfile = {
+        id: `google-user-${Date.now()}`,
+        email: 'user@gmail.com',
+        name: 'Google User',
+        streakDays: 1,
+        totalSessions: 1,
+        joinedAt: new Date().toISOString(),
+        notificationsEnabled: true,
+      };
+      useAuthStore.getState().setUser(demoProfile);
+      await AsyncStorage.setItem('solace_user_profile', JSON.stringify(demoProfile));
+      router.replace('/(tabs)');
+      return;
+    }
+    try {
+      const redirectUri = AuthSession.makeRedirectUri();
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: redirectUri, skipBrowserRedirect: true },
+      });
+      if (error) throw error;
+      if (!data.url) throw new Error('No auth URL returned');
+
+      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUri);
+      if (result.type === 'success') {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (sessionData.session?.user) {
+          const u = sessionData.session.user;
+          const profile = {
+            id: u.id,
+            email: u.email ?? '',
+            name: u.user_metadata?.full_name ?? u.user_metadata?.name ?? u.email?.split('@')[0] ?? 'Friend',
+            streakDays: 0,
+            totalSessions: 0,
+            joinedAt: new Date().toISOString(),
+            notificationsEnabled: true,
+          };
+          useAuthStore.getState().setUser(profile);
+          await AsyncStorage.setItem('solace_user_profile', JSON.stringify(profile));
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          router.replace('/(tabs)');
+        }
+      }
+    } catch (err: any) {
+      Alert.alert(
+        'Google Sign-Up Notice',
+        err.message || 'To use real Google Sign-In, enable Google Provider in Supabase. You can also sign up with email right above!'
+      );
+    }
+  };
 
   const handleSignup = async () => {
     if (!name.trim() || !email.trim() || !password.trim()) {
@@ -70,12 +128,17 @@ export default function SignupScreen() {
 
       if (error) throw error;
 
+      // If email confirmation is ON, data.user exists but data.session is null.
+      // We still create the local profile so the user can use the app.
+      // The DB profile row is created by the trigger once they confirm their email.
+      const needsConfirmation = data?.user && !data?.session;
+
       const profile = {
         id: data?.user?.id ?? `user-${Date.now()}`,
         email: email.trim(),
         name: name.trim(),
-        streakDays: 1,
-        totalSessions: 1,
+        streakDays: 0,
+        totalSessions: 0,
         joinedAt: new Date().toISOString(),
         notificationsEnabled: true,
       };
@@ -83,32 +146,18 @@ export default function SignupScreen() {
       useAuthStore.getState().setUser(profile);
       await AsyncStorage.setItem('solace_user_profile', JSON.stringify(profile));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      router.replace('/(tabs)');
+
+      if (needsConfirmation) {
+        Alert.alert(
+          '✉️ Check Your Email',
+          `We sent a confirmation link to ${email.trim()}. Click it to fully activate your account.\n\nYou can still use the app now!`,
+          [{ text: 'Got it!', onPress: () => router.replace('/(tabs)') }]
+        );
+      } else {
+        router.replace('/(tabs)');
+      }
     } catch (err: any) {
-      // In hackathon test environments where Supabase keys may not be initialized yet, fallback gracefully
-      Alert.alert(
-        'Account Created',
-        'Welcome to Solace AI! We have personalized your space.',
-        [
-          {
-            text: 'Enter Sanctuary',
-            onPress: () => {
-              const fallbackProfile = {
-                id: `user-${Date.now()}`,
-                email: email.trim(),
-                name: name.trim(),
-                streakDays: 1,
-                totalSessions: 1,
-                joinedAt: new Date().toISOString(),
-                notificationsEnabled: true,
-              };
-              useAuthStore.getState().setUser(fallbackProfile);
-              AsyncStorage.setItem('solace_user_profile', JSON.stringify(fallbackProfile));
-              router.replace('/(tabs)');
-            },
-          },
-        ]
-      );
+      Alert.alert('Sign Up Failed', err.message || 'Something went wrong. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -194,6 +243,22 @@ export default function SignupScreen() {
                 colors={['#FF7243', '#FF5E62']}
                 style={styles.submitBtn}
               />
+
+              <View style={styles.dividerRow}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>or</Text>
+                <View style={styles.dividerLine} />
+              </View>
+
+              {/* Google Sign-In */}
+              <TouchableOpacity
+                style={styles.googleBtn}
+                onPress={handleGoogleSignIn}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.googleIcon}>G</Text>
+                <Text style={styles.googleBtnText}>Continue with Google</Text>
+              </TouchableOpacity>
 
               <Text style={styles.disclaimer}>
                 Your thoughts, moods, and reflections remain 100% private to you. 🔒
@@ -289,6 +354,49 @@ const styles = StyleSheet.create({
   submitBtn: {
     marginTop: 10,
     width: '100%',
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 16,
+    gap: 12,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.06)',
+  },
+  dividerText: {
+    fontSize: FontSize.sm,
+    fontFamily: FontFamily.regular,
+    color: Colors.textMuted,
+  },
+  googleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: 'rgba(0, 0, 0, 0.12)',
+    borderRadius: 14,
+    paddingVertical: 14,
+    gap: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  googleIcon: {
+    fontSize: 18,
+    fontFamily: 'serif',
+    fontWeight: '700',
+    color: '#4285F4',
+  },
+  googleBtnText: {
+    fontSize: 15,
+    fontFamily: FontFamily.semiBold,
+    color: '#1E1B2E',
   },
   disclaimer: {
     fontSize: FontSize.xs,

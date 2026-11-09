@@ -70,6 +70,7 @@ export default function TabLayout() {
         name="chat"
         options={{
           title: 'Clara AI',
+          tabBarStyle: { display: 'none' },
           tabBarIcon: ({ focused }) => (
             <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
               <Ionicons

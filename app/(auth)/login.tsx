@@ -21,6 +21,10 @@ import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import { useAuthStore } from '../../store/authStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
+import * as WebBrowser from 'expo-web-browser';
+import * as AuthSession from 'expo-auth-session';
+
+WebBrowser.maybeCompleteAuthSession();
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -80,6 +84,46 @@ export default function LoginScreen() {
       Alert.alert('Notice', err.message || 'Unable to sign in. You can also explore in Demo Mode.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    if (!isSupabaseConfigured) {
+      await handleDemoLogin();
+      return;
+    }
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+      const redirectUri = AuthSession.makeRedirectUri();
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: redirectUri, skipBrowserRedirect: true },
+      });
+      if (error) throw error;
+      if (!data.url) throw new Error('No auth URL returned');
+
+      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUri);
+      if (result.type === 'success') {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (sessionData.session?.user) {
+          const u = sessionData.session.user;
+          const profile = {
+            id: u.id,
+            email: u.email ?? '',
+            name: u.user_metadata?.full_name ?? u.email?.split('@')[0] ?? 'Friend',
+            streakDays: 0,
+            totalSessions: 0,
+            joinedAt: new Date().toISOString(),
+            notificationsEnabled: true,
+          };
+          useAuthStore.getState().setUser(profile);
+          await AsyncStorage.setItem('solace_user_profile', JSON.stringify(profile));
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          router.replace('/(tabs)');
+        }
+      }
+    } catch (err: any) {
+      Alert.alert('Google Sign-In', err.message || 'Could not complete Google sign-in. Try email instead.');
     }
   };
 
@@ -161,6 +205,22 @@ export default function LoginScreen() {
                 size="lg"
                 style={styles.submitBtn}
               />
+
+              <View style={styles.dividerRow}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>or</Text>
+                <View style={styles.dividerLine} />
+              </View>
+
+              {/* Google Sign-In */}
+              <TouchableOpacity
+                style={styles.googleBtn}
+                onPress={handleGoogleSignIn}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.googleIcon}>G</Text>
+                <Text style={styles.googleBtnText}>Continue with Google</Text>
+              </TouchableOpacity>
 
               <View style={styles.dividerRow}>
                 <View style={styles.dividerLine} />
@@ -264,6 +324,33 @@ const styles = StyleSheet.create({
   submitBtn: {
     marginTop: 8,
     width: '100%',
+  },
+  googleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: 'rgba(0,0,0,0.12)',
+    borderRadius: 14,
+    paddingVertical: 14,
+    gap: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  googleIcon: {
+    fontSize: 18,
+    fontFamily: 'serif',
+    fontWeight: '700',
+    color: '#4285F4',
+  },
+  googleBtnText: {
+    fontSize: 15,
+    fontFamily: FontFamily.semiBold,
+    color: '#1E1B2E',
   },
   dividerRow: {
     flexDirection: 'row',

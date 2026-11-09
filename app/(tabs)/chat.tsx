@@ -35,10 +35,8 @@ const QUICK_PROMPTS = [
   'I had a small win today! 🎉',
 ];
 
-const STORAGE_KEY_CHAT = 'solace_chat_messages_v1';
-
-// Height of the input bar + internal padding (approximate, used for FlatList bottom padding)
-const INPUT_BAR_HEIGHT = 72;
+const STORAGE_KEY_CHAT = 'solace_chat_messages_v2';
+const STORAGE_KEY_CHAT_OLD = 'solace_chat_messages_v1';
 
 export default function ChatScreen() {
   const insets = useSafeAreaInsets();
@@ -84,15 +82,25 @@ export default function ChatScreen() {
     };
   }, [keyboardOffset]);
 
-  // Load chat history from storage on mount
+  // Load chat history from storage on mount (with automatic Luma -> Clara migration)
   useEffect(() => {
     (async () => {
       try {
-        const stored = await AsyncStorage.getItem(STORAGE_KEY_CHAT);
+        let stored = await AsyncStorage.getItem(STORAGE_KEY_CHAT);
+        if (!stored) {
+          stored = await AsyncStorage.getItem(STORAGE_KEY_CHAT_OLD);
+        }
         if (stored) {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            setMessages(parsed);
+            const cleaned = parsed.map((m: Message) => ({
+              ...m,
+              content:
+                typeof m.content === 'string'
+                  ? m.content.replace(/\bLuma\b/g, 'Clara')
+                  : m.content,
+            }));
+            setMessages(cleaned);
             return;
           }
         }
@@ -210,24 +218,39 @@ export default function ChatScreen() {
     );
   };
 
-  // Bottom padding for the FlatList so messages aren't hidden behind the input bar
-  // = input bar height + tab bar height approx + safe area bottom
-  const listBottomPad = INPUT_BAR_HEIGHT + 72 + insets.bottom;
+  // Bottom clearance for FlatList so last message scrolls comfortably above input area
+  const listBottomPad = (keyboardVisible ? 80 : 130) + insets.bottom;
 
   return (
     <View style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         {/* Top Header */}
         <View style={styles.header}>
-          <View style={styles.headerClara}>
-            <AnimatedOrb size={44} state={orbState} />
-            <View>
-              <Text style={styles.headerName}>Clara</Text>
-              <View style={styles.statusRow}>
-                <View style={styles.onlineDot} />
-                <Text style={styles.statusText}>
-                  {isTyping ? 'Reflecting with care...' : 'Always listening'}
-                </Text>
+          <View style={styles.headerLeftGroup}>
+            <TouchableOpacity
+              onPress={() => {
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace('/(tabs)');
+                }
+              }}
+              style={styles.headerBackBtn}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="chevron-back" size={24} color={Colors.textPrimary} />
+            </TouchableOpacity>
+
+            <View style={styles.headerClara}>
+              <AnimatedOrb size={40} state={orbState} />
+              <View>
+                <Text style={styles.headerName}>Clara</Text>
+                <View style={styles.statusRow}>
+                  <View style={styles.onlineDot} />
+                  <Text style={styles.statusText}>
+                    {isTyping ? 'Reflecting with care...' : 'Always listening'}
+                  </Text>
+                </View>
               </View>
             </View>
           </View>
@@ -411,8 +434,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(0, 0, 0, 0.05)',
@@ -422,10 +445,23 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 2,
   },
+  headerLeftGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  headerBackBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F9F7F2',
+  },
   headerClara: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   headerName: {
     fontSize: FontSize.lg,

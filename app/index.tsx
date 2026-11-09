@@ -245,23 +245,29 @@ const styles = StyleSheet.create({
     backgroundColor: '#382218',
   },
   textContainer: {
+    width: '100%',
     alignItems: 'center',
+    paddingHorizontal: 20,
   },
   title: {
-    fontSize: 48,
+    fontSize: 44,
     fontFamily: FontFamily.extraBold,
     color: '#1E1B2E',
-    letterSpacing: -0.5,
+    textAlign: 'center',
+    includeFontPadding: false,
+    paddingHorizontal: 12,
   },
   taglineContainer: {
+    width: '100%',
     alignItems: 'center',
+    paddingHorizontal: 24,
     marginTop: 6,
   },
   tagline: {
     fontSize: FontSize.base,
     fontFamily: FontFamily.medium,
     color: '#645E7A',
-    letterSpacing: 0.3,
+    textAlign: 'center',
   },
   taglineDot: {
     width: 5,
