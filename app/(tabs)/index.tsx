@@ -54,9 +54,9 @@ export default function HomeScreen() {
   // Dynamic greeting based on current hour
   const getGreeting = () => {
     const hour = new Date().getHours();
-    if (hour < 12) return { text: 'Good morning', emoji: 'â˜€ï¸' };
-    if (hour < 18) return { text: 'Good afternoon', emoji: 'â›…' };
-    return { text: 'Good evening', emoji: 'ðŸŒ™' };
+    if (hour < 12) return { text: 'Good morning', emoji: '☀️' };
+    if (hour < 18) return { text: 'Good afternoon', emoji: '🌤️' };
+    return { text: 'Good evening', emoji: '🌙' };
   };
 
   const greeting = getGreeting();
@@ -68,7 +68,7 @@ export default function HomeScreen() {
       case 1:
         return {
           state: 'breathing',
-          quote: "I'm right beside you. Breathe softly â€” today is just one moment.",
+          quote: "I'm right beside you. Breathe softly — today is just one moment.",
         };
       case 2:
         return {
@@ -88,7 +88,7 @@ export default function HomeScreen() {
       case 5:
         return {
           state: 'happy',
-          quote: 'What a beautiful energy! Hold onto this feeling of joy and warmth âœ¨',
+          quote: 'What a beautiful energy! Hold onto this feeling of joy and warmth ✨',
         };
       default:
         return {
@@ -115,7 +115,7 @@ export default function HomeScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     try {
       await Share.share({
-        message: `"${todayAffirmation}" â€” My daily solace via Solace AI âœ¨`,
+        message: `"${todayAffirmation}" — My daily solace via Solace AI ✨`,
       });
     } catch {
       // Ignored
@@ -194,7 +194,7 @@ export default function HomeScreen() {
           {/* Daily Mood Check-in Card */}
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Daily Mood Check-in</Text>
-            {todaysMood && <Text style={styles.checkedInBadge}>âœ“ Logged today</Text>}
+            {todaysMood && <Text style={styles.checkedInBadge}>✓ Logged today</Text>}
           </View>
 
           <View style={styles.whiteCard}>
