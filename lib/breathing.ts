@@ -1,0 +1,48 @@
+import { BreathingPattern } from '../types';
+
+export const BREATHING_PATTERNS: BreathingPattern[] = [
+  {
+    id: 'box',
+    name: 'Box Breathing',
+    description: 'Equal counts for inhale, hold, exhale, hold. Builds calm focus.',
+    inhale: 4,
+    hold1: 4,
+    exhale: 4,
+    hold2: 4,
+    cycles: 4,
+    color: ['#8B5CF6', '#6366F1'],
+  },
+  {
+    id: '478',
+    name: '4-7-8 Breathing',
+    description: 'Dr. Weil\'s relaxation technique. Perfect before sleep or during anxiety.',
+    inhale: 4,
+    hold1: 7,
+    exhale: 8,
+    hold2: 0,
+    cycles: 4,
+    color: ['#06B6D4', '#8B5CF6'],
+  },
+  {
+    id: 'calm',
+    name: 'Calm Breathing',
+    description: 'Gentle rhythm to ease into relaxation. Great for beginners.',
+    inhale: 5,
+    hold1: 2,
+    exhale: 7,
+    hold2: 0,
+    cycles: 5,
+    color: ['#10B981', '#06B6D4'],
+  },
+  {
+    id: 'energize',
+    name: 'Energizing Breath',
+    description: 'Short, invigorating pattern to boost alertness and energy.',
+    inhale: 3,
+    hold1: 1,
+    exhale: 3,
+    hold2: 1,
+    cycles: 6,
+    color: ['#F59E0B', '#EC4899'],
+  },
+];
