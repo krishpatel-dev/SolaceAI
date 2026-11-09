@@ -26,6 +26,8 @@ import * as Haptics from 'expo-haptics';
 
 const { width } = Dimensions.get('window');
 
+import { useAuthStore } from '../store/authStore';
+
 const TOTAL_SECONDS = 120; // 2 minutes
 
 interface ResetStep {
@@ -153,6 +155,7 @@ export default function ResetScreen() {
             clearInterval(timerRef.current);
             setIsFinished(true);
             setIsActive(false);
+            useAuthStore.getState().recordActivity();
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
             return TOTAL_SECONDS;
           }
@@ -172,6 +175,7 @@ export default function ResetScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     setHasStarted(true);
     setIsActive(true);
+    useAuthStore.getState().recordActivity();
   };
 
   const togglePause = () => {

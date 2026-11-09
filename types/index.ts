@@ -34,6 +34,7 @@ export interface UserProfile {
   streakDays: number;
   totalSessions: number;
   joinedAt: string;
+  lastActiveDate?: string;
   notificationsEnabled: boolean;
   companionTone?: 'gentle' | 'direct' | 'playful';
   morningReminderTime?: string;

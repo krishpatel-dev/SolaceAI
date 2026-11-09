@@ -22,6 +22,7 @@ import { AnimatedOrb, OrbState } from '../../components/ui/AnimatedOrb';
 import { TypingIndicator } from '../../components/ui/TypingIndicator';
 import { useChatStore } from '../../store/chatStore';
 import { useMoodStore } from '../../store/moodStore';
+import { useAuthStore } from '../../store/authStore';
 import { Message } from '../../types';
 import { sendChatMessage } from '../../lib/openai';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -143,6 +144,7 @@ export default function ChatScreen() {
     };
 
     addMessage(userMessage);
+    useAuthStore.getState().recordActivity();
     setTyping(true);
     setOrbState('thinking');
 

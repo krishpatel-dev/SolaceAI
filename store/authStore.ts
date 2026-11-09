@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { UserProfile } from '../types';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface AuthState {
   user: UserProfile | null;
@@ -13,6 +14,7 @@ interface AuthState {
   setHasCompletedOnboarding: (value: boolean) => void;
   signOut: () => Promise<void>;
   updateProfile: (data: Partial<UserProfile>) => Promise<void>;
+  recordActivity: () => Promise<void>;
 
   // Real auth actions (require Supabase to be configured)
   signUpWithEmail: (email: string, password: string, name: string) => Promise<{ error: string | null }>;
@@ -26,8 +28,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isAuthenticated: false,
   hasCompletedOnboarding: false,
 
-  setUser: (user) =>
-    set({ user, isAuthenticated: !!user, isLoading: false }),
+  setUser: (user) => {
+    // Ensure streak is at least 1 for any active user
+    const adjusted = user
+      ? {
+          ...user,
+          streakDays: Math.max(user.streakDays || 0, 1),
+          totalSessions: Math.max(user.totalSessions || 0, 1),
+        }
+      : null;
+    set({ user: adjusted, isAuthenticated: !!adjusted, isLoading: false });
+    if (adjusted) {
+      AsyncStorage.setItem('solace_user_profile', JSON.stringify(adjusted)).catch(() => {});
+    }
+  },
 
   setLoading: (isLoading) => set({ isLoading }),
 
@@ -42,6 +56,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         console.warn('Sign out notice:', err);
       }
     }
+    await AsyncStorage.removeItem('solace_user_profile').catch(() => {});
     set({ user: null, isAuthenticated: false });
   },
 
@@ -50,6 +65,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (!current) return;
     const updated = { ...current, ...data };
     set({ user: updated });
+    await AsyncStorage.setItem('solace_user_profile', JSON.stringify(updated)).catch(() => {});
 
     if (isSupabaseConfigured) {
       try {
@@ -59,6 +75,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             name: updated.name,
             notifications_enabled: updated.notificationsEnabled,
             companion_tone: updated.companionTone,
+            streak_days: updated.streakDays,
+            total_sessions: updated.totalSessions,
             updated_at: new Date().toISOString(),
           })
           .eq('id', current.id);
@@ -68,20 +86,71 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
+  recordActivity: async () => {
+    const current = get().user;
+    if (!current) return;
+
+    const today = new Date().toISOString().split('T')[0];
+    const lastActive = current.lastActiveDate;
+
+    let newStreak = current.streakDays || 0;
+
+    if (!lastActive) {
+      newStreak = Math.max(newStreak, 1);
+    } else if (lastActive === today) {
+      newStreak = Math.max(newStreak, 1);
+    } else {
+      const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+      if (lastActive === yesterday) {
+        newStreak += 1;
+      } else {
+        newStreak = 1;
+      }
+    }
+
+    const newSessions = (current.totalSessions || 0) + 1;
+
+    const updated: UserProfile = {
+      ...current,
+      streakDays: newStreak,
+      totalSessions: newSessions,
+      lastActiveDate: today,
+    };
+
+    set({ user: updated });
+    await AsyncStorage.setItem('solace_user_profile', JSON.stringify(updated)).catch(() => {});
+
+    if (isSupabaseConfigured && current.id && !current.id.startsWith('local-') && !current.id.startsWith('demo-')) {
+      try {
+        await supabase
+          .from('profiles')
+          .update({
+            streak_days: newStreak,
+            total_sessions: newSessions,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', current.id);
+      } catch (err) {
+        console.warn('Streak sync error:', err);
+      }
+    }
+  },
+
   signUpWithEmail: async (email, password, name) => {
+    const today = new Date().toISOString().split('T')[0];
     if (!isSupabaseConfigured) {
-      // Demo mode — create a local user
       const demoUser: UserProfile = {
         id: `demo-${Date.now()}`,
         email,
         name,
-        streakDays: 0,
-        totalSessions: 0,
+        streakDays: 1,
+        totalSessions: 1,
+        lastActiveDate: today,
         joinedAt: new Date().toISOString(),
         notificationsEnabled: true,
         companionTone: 'gentle',
       };
-      set({ user: demoUser, isAuthenticated: true, hasCompletedOnboarding: true });
+      get().setUser(demoUser);
       return { error: null };
     }
 
@@ -93,7 +162,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       });
       if (error) return { error: error.message };
       if (data.user) {
-        // Profile row is created by DB trigger; just load it
         await get().refreshProfile();
       }
       return { error: null };
@@ -103,19 +171,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   signInWithEmail: async (email, password) => {
+    const today = new Date().toISOString().split('T')[0];
     if (!isSupabaseConfigured) {
-      // Demo mode
       const demoUser: UserProfile = {
         id: `demo-${Date.now()}`,
         email,
         name: email.split('@')[0],
         streakDays: 1,
-        totalSessions: 3,
+        totalSessions: 1,
+        lastActiveDate: today,
         joinedAt: new Date().toISOString(),
         notificationsEnabled: true,
         companionTone: 'gentle',
       };
-      set({ user: demoUser, isAuthenticated: true, hasCompletedOnboarding: true });
+      get().setUser(demoUser);
       return { error: null };
     }
 
@@ -144,17 +213,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         .single();
 
       if (profile) {
+        const today = new Date().toISOString().split('T')[0];
+        // Ensure streak is at least 1 upon active session
+        const streak = Math.max(profile.streak_days ?? 0, 1);
+        const sessions = Math.max(profile.total_sessions ?? 0, 1);
+
         const userProfile: UserProfile = {
           id: profile.id,
           email: profile.email ?? authData.user.email ?? '',
           name: profile.name ?? authData.user.email?.split('@')[0] ?? 'Friend',
-          streakDays: profile.streak_days ?? 0,
-          totalSessions: profile.total_sessions ?? 0,
+          streakDays: streak,
+          totalSessions: sessions,
+          lastActiveDate: today,
           joinedAt: profile.joined_at,
           notificationsEnabled: profile.notifications_enabled ?? true,
           companionTone: profile.companion_tone ?? 'gentle',
         };
-        set({ user: userProfile, isAuthenticated: true, isLoading: false });
+        get().setUser(userProfile);
       }
     } catch (err) {
       console.warn('refreshProfile error:', err);

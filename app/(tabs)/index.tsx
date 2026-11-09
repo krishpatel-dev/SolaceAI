@@ -33,6 +33,9 @@ export default function HomeScreen() {
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   useEffect(() => {
+    // Record daily visit and update streak
+    useAuthStore.getState().recordActivity();
+
     const showSub = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
       (e) => {
@@ -109,6 +112,7 @@ export default function HomeScreen() {
       note,
       createdAt: new Date().toISOString(),
     });
+    useAuthStore.getState().recordActivity();
   };
 
   const handleShareAffirmation = async () => {
@@ -156,7 +160,7 @@ export default function HomeScreen() {
               style={styles.streakBadge}
             >
               <Ionicons name="flame" size={18} color="#EA580C" />
-              <Text style={styles.streakText}>{user?.streakDays ?? 5}d</Text>
+              <Text style={styles.streakText}>{Math.max(user?.streakDays ?? 1, 1)}d</Text>
             </TouchableOpacity>
           </View>
 

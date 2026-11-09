@@ -22,6 +22,7 @@ import { Layout } from '../../constants/Layout';
 import { GlassCard } from '../../components/ui/GlassCard';
 import { BREATHING_PATTERNS } from '../../lib/breathing';
 import { BreathingPattern } from '../../types';
+import { useAuthStore } from '../../store/authStore';
 import * as Haptics from 'expo-haptics';
 
 type BreathPhase = 'idle' | 'inhale' | 'hold1' | 'exhale' | 'hold2' | 'finished';
@@ -71,8 +72,13 @@ export default function BreatheScreen() {
     if (cycle > selectedPattern.cycles) {
       setPhase('finished');
       setIsActive(false);
+      useAuthStore.getState().recordActivity();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       return;
+    }
+
+    if (cycle === 1) {
+      useAuthStore.getState().recordActivity();
     }
 
     setCurrentCycle(cycle);

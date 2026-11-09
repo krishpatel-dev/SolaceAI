@@ -131,6 +131,7 @@ export default function JournalScreen() {
     };
 
     setEntries([newEntry, ...entries]);
+    useAuthStore.getState().recordActivity();
     setNewTitle('');
     setNewContent('');
     setIsWriting(false);

@@ -113,7 +113,7 @@ export default function ProfileScreen() {
                 <View style={styles.statIconBadge}>
                   <Ionicons name="flame" size={18} color="#FF7243" />
                 </View>
-                <Text style={styles.statVal}>{user?.streakDays ?? 1}d</Text>
+                <Text style={styles.statVal}>{Math.max(user?.streakDays ?? 1, 1)}d</Text>
                 <Text style={styles.statLabel}>Day Streak</Text>
               </View>
 
@@ -123,7 +123,7 @@ export default function ProfileScreen() {
                 <View style={styles.statIconBadge}>
                   <Ionicons name="flower" size={18} color="#10B981" />
                 </View>
-                <Text style={styles.statVal}>{user?.totalSessions ?? 5}</Text>
+                <Text style={styles.statVal}>{Math.max(user?.totalSessions ?? 1, 1)}</Text>
                 <Text style={styles.statLabel}>Mindful Acts</Text>
               </View>
 
