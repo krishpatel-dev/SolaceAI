@@ -50,7 +50,7 @@ export async function scheduleDailyMoodReminder(hour: number = 20, minute: numbe
     await Notifications.scheduleNotificationAsync({
       content: {
         title: 'How was your day? 🌙',
-        body: 'Take 30 seconds with Luma to check in on how you are feeling.',
+        body: 'Take 30 seconds with Clara to check in on how you are feeling.',
         data: { screen: '/(tabs)' },
       },
       trigger: {

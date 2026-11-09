@@ -147,7 +147,7 @@ export default function SplashScreen() {
         <Animated.View style={[styles.glowRingOuter, glowStyle]} />
         <Animated.View style={[styles.glowRing, glowStyle]} />
 
-        {/* Joyful Luma Mascot */}
+        {/* Joyful Clara Mascot */}
         <Animated.View style={[styles.orbContainer, orbStyle]}>
           <LinearGradient
             colors={['#FFE494', '#FF9F68', '#FF6B8B', '#B76BFF']}

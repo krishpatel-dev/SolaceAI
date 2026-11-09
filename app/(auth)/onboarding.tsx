@@ -46,7 +46,7 @@ const SLIDES: OnboardingSlide[] = [
     badge: 'MEET YOUR COMPANION',
     badgeColor: '#EA580C',
     badgeBg: '#FFEDD5',
-    title: 'Meet Luma,\nYour Wellness Friend',
+    title: 'Meet Clara,\nYour Wellness Friend',
     subtitle:
       'A deeply empathetic AI companion who listens with warmth, celebrates your wins, and guides you to everyday calm.',
     cardBg: '#FFF7ED',

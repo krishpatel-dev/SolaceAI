@@ -142,7 +142,7 @@ export default function SignupScreen() {
                   style={[styles.input, focusedField === 'name' && styles.inputFocused]}
                   value={name}
                   onChangeText={setName}
-                  placeholder="How can Luma address you?"
+                  placeholder="How can Clara address you?"
                   placeholderTextColor={Colors.textMuted}
                   autoCapitalize="words"
                   onFocus={() => setFocusedField('name')}

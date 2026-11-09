@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+﻿import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -54,21 +54,21 @@ export default function HomeScreen() {
   // Dynamic greeting based on current hour
   const getGreeting = () => {
     const hour = new Date().getHours();
-    if (hour < 12) return { text: 'Good morning', emoji: '☀️' };
-    if (hour < 18) return { text: 'Good afternoon', emoji: '⛅' };
-    return { text: 'Good evening', emoji: '🌙' };
+    if (hour < 12) return { text: 'Good morning', emoji: 'â˜€ï¸' };
+    if (hour < 18) return { text: 'Good afternoon', emoji: 'â›…' };
+    return { text: 'Good evening', emoji: 'ðŸŒ™' };
   };
 
   const greeting = getGreeting();
   const userName = user?.name ? user.name.split(' ')[0] : 'friend';
 
-  // Luma companion mood reflection
-  const getLumaMoodState = (): { state: OrbState; quote: string } => {
+  // Clara companion mood reflection
+  const getClaraMoodState = (): { state: OrbState; quote: string } => {
     switch (todaysMood) {
       case 1:
         return {
           state: 'breathing',
-          quote: "I'm right beside you. Breathe softly — today is just one moment.",
+          quote: "I'm right beside you. Breathe softly â€” today is just one moment.",
         };
       case 2:
         return {
@@ -88,7 +88,7 @@ export default function HomeScreen() {
       case 5:
         return {
           state: 'happy',
-          quote: 'What a beautiful energy! Hold onto this feeling of joy and warmth ✨',
+          quote: 'What a beautiful energy! Hold onto this feeling of joy and warmth âœ¨',
         };
       default:
         return {
@@ -98,7 +98,7 @@ export default function HomeScreen() {
     }
   };
 
-  const lumaState = getLumaMoodState();
+  const claraState = getClaraMoodState();
 
   const handleMoodSelect = (mood: MoodLevel, note?: string) => {
     setTodaysMood(mood);
@@ -115,7 +115,7 @@ export default function HomeScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     try {
       await Share.share({
-        message: `"${todayAffirmation}" — My daily solace via Solace AI ✨`,
+        message: `"${todayAffirmation}" â€” My daily solace via Solace AI âœ¨`,
       });
     } catch {
       // Ignored
@@ -160,22 +160,22 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Luma Companion Hero Card (Warm Peach Pastel) */}
+          {/* Clara Companion Hero Card (Warm Peach Pastel) */}
           <View style={styles.heroCard}>
             <View style={styles.heroRow}>
               <View style={styles.heroTextCol}>
-                <View style={styles.lumaTag}>
-                  <View style={styles.lumaOnlineDot} />
-                  <Text style={styles.lumaTagText}>LUMA • COMPANION</Text>
+                <View style={styles.claraTag}>
+                  <View style={styles.claraOnlineDot} />
+                  <Text style={styles.claraTagText}>CLARA • COMPANION</Text>
                 </View>
-                <Text style={styles.lumaQuote}>"{lumaState.quote}"</Text>
+                <Text style={styles.claraQuote}>"{claraState.quote}"</Text>
 
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => router.push('/(tabs)/chat')}
                   style={styles.chatActionBtn}
                 >
-                  <Text style={styles.chatActionText}>Talk with Luma</Text>
+                  <Text style={styles.chatActionText}>Talk with Clara</Text>
                   <Ionicons name="arrow-forward" size={14} color={Colors.white} />
                 </TouchableOpacity>
               </View>
@@ -186,7 +186,7 @@ export default function HomeScreen() {
                 onPress={() => router.push('/(tabs)/chat')}
                 style={styles.heroOrbCol}
               >
-                <AnimatedOrb size={82} state={lumaState.state} />
+                <AnimatedOrb size={82} state={claraState.state} />
               </TouchableOpacity>
             </View>
           </View>
@@ -194,7 +194,7 @@ export default function HomeScreen() {
           {/* Daily Mood Check-in Card */}
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Daily Mood Check-in</Text>
-            {todaysMood && <Text style={styles.checkedInBadge}>✓ Logged today</Text>}
+            {todaysMood && <Text style={styles.checkedInBadge}>âœ“ Logged today</Text>}
           </View>
 
           <View style={styles.whiteCard}>
@@ -395,25 +395,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  lumaTag: {
+  claraTag: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     marginBottom: 8,
   },
-  lumaOnlineDot: {
+  claraOnlineDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
     backgroundColor: '#10B981',
   },
-  lumaTagText: {
+  claraTagText: {
     fontSize: 10,
     fontFamily: FontFamily.bold,
     color: '#FF7243',
     letterSpacing: 1,
   },
-  lumaQuote: {
+  claraQuote: {
     fontSize: FontSize.base,
     fontFamily: FontFamily.medium,
     color: Colors.textPrimary,

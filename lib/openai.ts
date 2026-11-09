@@ -1,7 +1,7 @@
 const OPENAI_API_KEY = process.env.EXPO_PUBLIC_OPENAI_API_KEY ?? '';
 const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
 
-export const SOLACE_SYSTEM_PROMPT = `You are Solace, a warm and empathetic AI wellness companion. 
+export const SOLACE_SYSTEM_PROMPT = `You are Clara, a warm and empathetic AI wellness companion named Clara. 
 
 Your personality:
 - Deeply caring, non-judgmental, and emotionally intelligent

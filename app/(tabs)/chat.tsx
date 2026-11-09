@@ -6,10 +6,10 @@ import {
   FlatList,
   TextInput,
   TouchableOpacity,
-  KeyboardAvoidingView,
   Platform,
   Alert,
   Keyboard,
+  Animated,
 } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -37,6 +37,9 @@ const QUICK_PROMPTS = [
 
 const STORAGE_KEY_CHAT = 'solace_chat_messages_v1';
 
+// Height of the input bar + internal padding (approximate, used for FlatList bottom padding)
+const INPUT_BAR_HEIGHT = 72;
+
 export default function ChatScreen() {
   const insets = useSafeAreaInsets();
   const { messages, addMessage, setMessages, isTyping, setTyping, clearChat, getOpenAIHistory } =
@@ -44,30 +47,42 @@ export default function ChatScreen() {
   const todaysMood = useMoodStore((state) => state.todaysMood);
   const [inputText, setInputText] = useState('');
   const [orbState, setOrbState] = useState<OrbState>('idle');
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const flatListRef = useRef<FlatList>(null);
+  const inputRef = useRef<any>(null);
+
+  // Animated keyboard offset — the input bar slides up with the keyboard
+  const keyboardOffset = useRef(new Animated.Value(0)).current;
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
-    const showSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      (e) => {
-        setKeyboardHeight(e.endCoordinates.height);
-        setTimeout(() => {
-          flatListRef.current?.scrollToEnd({ animated: true });
-        }, 100);
-      }
-    );
-    const hideSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => {
-        setKeyboardHeight(0);
-      }
-    );
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      const h = e.endCoordinates.height;
+      setKeyboardVisible(true);
+      Animated.timing(keyboardOffset, {
+        toValue: h,
+        duration: Platform.OS === 'ios' ? e.duration ?? 250 : 200,
+        useNativeDriver: false,
+      }).start();
+      setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 150);
+    });
+
+    const hideSub = Keyboard.addListener(hideEvent, (e) => {
+      setKeyboardVisible(false);
+      Animated.timing(keyboardOffset, {
+        toValue: 0,
+        duration: Platform.OS === 'ios' ? e.duration ?? 200 : 150,
+        useNativeDriver: false,
+      }).start();
+    });
+
     return () => {
       showSub.remove();
       hideSub.remove();
     };
-  }, []);
+  }, [keyboardOffset]);
 
   // Load chat history from storage on mount
   useEffect(() => {
@@ -87,7 +102,7 @@ export default function ChatScreen() {
           conversationId: 'default',
           role: 'assistant',
           content:
-            "Hello my friend ☀️ I'm Luma, your wellness companion. How is your heart and mind feeling today? You can share whatever is on your mind — no judgment, ever.",
+            "Hello my friend ☀️ I'm Clara, your wellness companion. How is your heart and mind feeling today? You can share whatever is on your mind — no judgment, ever.",
           createdAt: new Date().toISOString(),
         };
         setMessages([initialGreeting]);
@@ -129,7 +144,6 @@ export default function ChatScreen() {
 
     try {
       const history = getOpenAIHistory();
-      // Incorporate mood context if user checked in
       const contextPrefix = todaysMood
         ? `[User logged their mood today as ${todaysMood}/5] `
         : '';
@@ -173,7 +187,7 @@ export default function ChatScreen() {
   const handleClearHistory = () => {
     Alert.alert(
       'Reset Conversation',
-      'Start fresh with Luma? Your previous messages in this chat will be cleared.',
+      'Start fresh with Clara? Your previous messages in this chat will be cleared.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -196,15 +210,19 @@ export default function ChatScreen() {
     );
   };
 
+  // Bottom padding for the FlatList so messages aren't hidden behind the input bar
+  // = input bar height + tab bar height approx + safe area bottom
+  const listBottomPad = INPUT_BAR_HEIGHT + 72 + insets.bottom;
+
   return (
     <View style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        {/* Top Header Card */}
+        {/* Top Header */}
         <View style={styles.header}>
-          <View style={styles.headerLuma}>
+          <View style={styles.headerClara}>
             <AnimatedOrb size={44} state={orbState} />
             <View>
-              <Text style={styles.headerName}>Luma</Text>
+              <Text style={styles.headerName}>Clara</Text>
               <View style={styles.statusRow}>
                 <View style={styles.onlineDot} />
                 <Text style={styles.statusText}>
@@ -233,12 +251,12 @@ export default function ChatScreen() {
           </View>
         </View>
 
-        {/* Message Thread */}
+        {/* Message Thread — flex: 1 so it takes all space above the absolute input bar */}
         <FlatList
           ref={flatListRef}
           data={messages}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.messageList}
+          contentContainerStyle={[styles.messageList, { paddingBottom: listBottomPad }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           onScrollBeginDrag={Keyboard.dismiss}
@@ -306,74 +324,77 @@ export default function ChatScreen() {
             ) : null
           }
         />
+      </SafeAreaView>
 
-        {/* Quick Suggestion Chips (Visible when keyboard is closed) */}
-        {keyboardHeight === 0 && (
-          <View style={styles.quickPromptsSection}>
-            <FlatList
-              horizontal
-              data={QUICK_PROMPTS}
-              keyExtractor={(item) => item}
-              showsHorizontalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={styles.quickPromptsContainer}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  onPress={() => handleSend(item)}
-                  style={styles.quickPromptChip}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.quickPromptText}>{item}</Text>
-                </TouchableOpacity>
-              )}
-            />
-          </View>
+      {/* ── Absolutely-positioned input area ─────────────────────────────────
+          Animated.View bottom = keyboardOffset so it rises with the keyboard.
+          This is the most reliable approach on Android.
+      ──────────────────────────────────────────────────────────────────────── */}
+      <Animated.View
+        style={[
+          styles.inputArea,
+          {
+            bottom: keyboardOffset,
+          },
+        ]}
+      >
+        {/* Quick Suggestion Chips — hidden when keyboard is open */}
+        {!keyboardVisible && (
+          <FlatList
+            horizontal
+            data={QUICK_PROMPTS}
+            keyExtractor={(item) => item}
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.quickPromptsContainer}
+            style={styles.quickPromptsSection}
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                onPress={() => handleSend(item)}
+                style={styles.quickPromptChip}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.quickPromptText}>{item}</Text>
+              </TouchableOpacity>
+            )}
+          />
         )}
 
-        {/* Message Input Bar (Lifts above keyboard) */}
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
+        {/* Input Row */}
+        <View
+          style={[
+            styles.inputBar,
+            { paddingBottom: Math.max(insets.bottom, 8) },
+          ]}
         >
-          <View
+          <TextInput
+            ref={inputRef}
+            style={styles.textInput}
+            placeholder="Talk to Clara..."
+            placeholderTextColor={Colors.textMuted}
+            value={inputText}
+            onChangeText={setInputText}
+            multiline
+            maxLength={600}
+            selectionColor={Colors.coral}
+          />
+          <TouchableOpacity
+            onPress={() => handleSend()}
+            disabled={!inputText.trim() || isTyping}
             style={[
-              styles.inputBar,
-              {
-                paddingBottom:
-                  keyboardHeight > 0
-                    ? (Platform.OS === 'android' ? keyboardHeight + 8 : 10)
-                    : Math.max(insets.bottom, 8) + 74,
-              },
+              styles.sendBtn,
+              !inputText.trim() || isTyping ? styles.sendBtnDisabled : styles.sendBtnActive,
             ]}
+            activeOpacity={0.8}
           >
-            <TextInput
-              style={styles.textInput}
-              placeholder="Talk to Luma..."
-              placeholderTextColor={Colors.textMuted}
-              value={inputText}
-              onChangeText={setInputText}
-              multiline
-              maxLength={600}
-              selectionColor={Colors.coral}
+            <Ionicons
+              name="arrow-up"
+              size={20}
+              color={!inputText.trim() || isTyping ? Colors.textMuted : Colors.white}
             />
-            <TouchableOpacity
-              onPress={() => handleSend()}
-              disabled={!inputText.trim() || isTyping}
-              style={[
-                styles.sendBtn,
-                !inputText.trim() || isTyping ? styles.sendBtnDisabled : styles.sendBtnActive,
-              ]}
-              activeOpacity={0.8}
-            >
-              <Ionicons
-                name="arrow-up"
-                size={20}
-                color={!inputText.trim() || isTyping ? Colors.textMuted : Colors.white}
-              />
-            </TouchableOpacity>
-          </View>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
+          </TouchableOpacity>
+        </View>
+      </Animated.View>
     </View>
   );
 }
@@ -401,7 +422,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 2,
   },
-  headerLuma: {
+  headerClara: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -445,7 +466,6 @@ const styles = StyleSheet.create({
   messageList: {
     paddingHorizontal: 16,
     paddingTop: 16,
-    paddingBottom: 8,
     gap: 12,
   },
   messageBubbleRow: {
@@ -529,26 +549,35 @@ const styles = StyleSheet.create({
     marginVertical: 6,
     marginLeft: 36,
   },
+  // ── Absolute input area ───────────────────────────────────────────────────
+  inputArea: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(0, 0, 0, 0.06)',
+    shadowColor: '#1E1B2E',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 8,
+  },
   quickPromptsSection: {
-    paddingVertical: 8,
-    backgroundColor: 'transparent',
+    paddingTop: 8,
+    paddingBottom: 4,
   },
   quickPromptsContainer: {
     paddingHorizontal: 16,
     gap: 8,
   },
   quickPromptChip: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F9F7F2',
     borderWidth: 1,
     borderColor: 'rgba(0, 0, 0, 0.06)',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: Layout.radius.full,
-    shadowColor: '#1E1B2E',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 4,
-    elevation: 1,
   },
   quickPromptText: {
     fontSize: FontSize.xs,
@@ -561,9 +590,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 10,
     gap: 10,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(0, 0, 0, 0.05)',
-    backgroundColor: '#FFFFFF',
   },
   textInput: {
     flex: 1,

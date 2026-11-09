@@ -52,7 +52,7 @@ export default function ProfileScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     await sendInstantWellnessNotification(
       'Solace AI • Mindful Moment 🌸',
-      'Take a deep breath and relax your shoulders. Luma is here whenever you need peace.'
+      'Take a deep breath and relax your shoulders. Clara is here whenever you need peace.'
     );
     Alert.alert(
       'Notification Sent ✨',
@@ -213,7 +213,7 @@ export default function ProfileScreen() {
           {/* AI Companion Persona Section */}
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Companion Personality</Text>
-            <Text style={styles.sectionSub}>How Luma converses with you</Text>
+            <Text style={styles.sectionSub}>How Clara converses with you</Text>
           </View>
 
           <GlassCard style={styles.card} padding={16}>
