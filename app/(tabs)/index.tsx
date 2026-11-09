@@ -105,7 +105,7 @@ export default function HomeScreen() {
     addMoodEntry({
       id: `mood-${Date.now()}`,
       userId: user?.id ?? 'guest',
-      mood,
+      moodLevel: mood,
       note,
       createdAt: new Date().toISOString(),
     });

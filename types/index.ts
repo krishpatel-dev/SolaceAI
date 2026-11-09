@@ -3,8 +3,9 @@ export type MoodLevel = 1 | 2 | 3 | 4 | 5;
 export interface MoodEntry {
   id: string;
   userId: string;
-  mood: MoodLevel;
+  moodLevel: MoodLevel;
   note?: string;
+  tag?: string;
   createdAt: string;
 }
 
@@ -34,6 +35,7 @@ export interface UserProfile {
   totalSessions: number;
   joinedAt: string;
   notificationsEnabled: boolean;
+  companionTone?: 'gentle' | 'direct' | 'playful';
   morningReminderTime?: string;
   eveningReminderTime?: string;
 }
